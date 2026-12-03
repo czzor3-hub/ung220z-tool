@@ -1,0 +1,48 @@
+name: Build and Release Windows EXE
+
+on:
+  # 方式 1：推送 v 开头的标签（如 v1.2.0）时自动触发
+  push:
+    tags:
+      - 'v*'
+  # 方式 2：在网页端 Actions 页面手动点击按钮触发
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布版本号 (例如 v1.2.0)'
+        required: true
+        default: 'v1.2.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装依赖与打包工具
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          pip install pyinstaller
+
+      - name: 运行打包脚本生成 exe
+        shell: cmd
+        run: |
+          dist\windows\build_exe.bat < nul
+
+      - name: 发布到 GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          name: Release ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          files: dist/ung220z.exe
